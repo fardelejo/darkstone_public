@@ -1,6 +1,21 @@
 # ============================================================
 # Extractor Gamefound / Kickstarter
 # ============================================================
+# v19 - 2026-03-07
+# - Kickstarter: eliminada línea 'Meta de financiación' del estado del proyecto
+# - Kickstarter: añadidos 6 placeholders de imagen al final del cuerpo del post
+# v17 - 2026-03-07
+# - Kickstarter: fecha fin extraída con regex multilingüe (antes del / by)
+# v16 - 2026-03-07
+# - Conversión automática USD→EUR con tipo de cambio en tiempo real si el estado contiene '$'
+# - Versión del script visible en la esquina inferior izquierda de la ventana
+# v15 - 2026-03-07
+# - Chromium: geolocation España + permissions para forzar precios en euros
+# v14 - 2026-03-07
+# - Pledge Levels (Kickstarter y Gamefound): lista decimal SMF [list type=decimal][li] con emoji 🟢
+# - Pledge Levels: descripción del pledge traducida al castellano
+# - Kickstarter: rellena 'Estado del proyecto' con recaudación, meta, mecenas y días restantes
+# - Chromium se lanza en locale es-ES y timezone Europe/Madrid
 # v11 - 2026-03-01
 #   - Textos botones: "📊 Leer datos campaña", "🔭 Leer datos precampaña", "🏁 Leer datos de fin de campaña"
 # v10 - 2026-03-01
@@ -39,6 +54,7 @@ from zoneinfo import ZoneInfo
 import re
 import time
 import threading
+import requests
 
 def parsear_fecha(fecha_iso):
     dt = datetime.fromisoformat(fecha_iso.replace("Z", "+00:00"))
@@ -52,6 +68,21 @@ def detectar_plataforma(url):
         return "gamefound"
     else:
         return "desconocida"
+
+def convertir_usd_eur(texto):
+    """Convierte cualquier valor con $ a euros usando tipo de cambio en tiempo real."""
+    match = re.search(r'\$\s*([\d][\d,\.]+)|([\d][\d,\.]+)\s*\$', texto)
+    if not match:
+        return texto
+    try:
+        valor_str = (match.group(1) or match.group(2)).replace(',', '').replace('.', '')
+        usd = float(valor_str)
+        r = requests.get('https://open.er-api.com/v6/latest/USD', timeout=5)
+        tasa = r.json()['rates']['EUR']
+        eur = usd * tasa
+        return f"{eur:,.2f} €"
+    except:
+        return texto
 
 def extraer_kickstarter(page, url):
     # Título
@@ -77,10 +108,9 @@ def extraer_kickstarter(page, url):
     fecha_fin = "No encontrada"
     try:
         texto_deadline = page.locator('span[data-test-id="deadline-exists"]').first.inner_text().strip()
-        fecha_match = re.search(r'\bby\s+(.+?)\.', texto_deadline, re.IGNORECASE)
+        fecha_match = re.search(r'(?:antes del|by)\s+(.+?)\.', texto_deadline, re.IGNORECASE)
         if fecha_match:
-            fecha_raw = fecha_match.group(1).strip()
-            fecha_fin = GoogleTranslator(source="auto", target="es").translate(fecha_raw)
+            fecha_fin = fecha_match.group(1).strip()
     except:
         pass
 
@@ -95,10 +125,11 @@ def extraer_kickstarter(page, url):
                 nombre = card.locator('h3.support-700.semibold.kds-heading.type-18').first.inner_text(timeout=5000).strip()
                 precio = card.locator('p.support-700.type-18.m0.shrink0').first.inner_text(timeout=5000).strip()
                 descripcion_pledge = card.locator('div.type-14.lh20px.mb0.support-700.text-prewrap').first.inner_text(timeout=5000).strip()
-                entradas.append(f"{precio} - [b]{nombre}[/b]: {descripcion_pledge}")
+                desc_pledge_es = GoogleTranslator(source="auto", target="es").translate(descripcion_pledge)
+                entradas.append(f"[li]🟢 {precio} - [b]{nombre}[/b]: {desc_pledge_es}[/li]")
             except:
-                entradas.append("(reward no parseado)")
-        pledge_levels = "\n".join(entradas) if entradas else "No encontrados"
+                entradas.append("[li]🟢 (reward no parseado)[/li]")
+        pledge_levels = "[list type=decimal]\n" + "\n".join(entradas) + "\n[/list]" if entradas else "No encontrados"
     except Exception as e:
         pledge_levels = f"Error extrayendo pledge levels: {e}"
 
@@ -109,14 +140,45 @@ def extraer_kickstarter(page, url):
         f"[b][u]Empresa editora / Autores:[/u][/b] {empresa}\n\n"
         f"[b][u]Enlace a la campaña:[/u][/b] {url}\n\n"
         f"[b][u]Fecha fin:[/u][/b] {fecha_fin}\n\n"
-        f"[b][u]Idioma del juego:[/u][/b] \n\n"
+        f"[b][u]Idioma del juego:[/u][/b] [en]\n\n"
         f"[b][u]Pledge Levels:[/u][/b]\n{pledge_levels}\n\n"
         f"[b][u]Stretch Goals:[/u][/b] \n\n"
         f"[b][u]Gastos de envío/VAT:[/u][/b] \n\n"
-        f"[b][u]Imágenes del juego:[/u][/b] \n\n"
+        f"[b][u]Imágenes del juego:[/u][/b]\n"
+f"[center]\n"
+f"[img]xxx[/img]\n"
+f"[img]xxx[/img]\n"
+f"[img]xxx[/img]\n"
+f"[img]xxx[/img]\n"
+f"[img]xxx[/img]\n"
+f"[img]xxx[/img]\n"
+f"[/center]\n\n"
     )
 
-    estado = ""
+    # Estado campaña KS
+    recaudacion = "No encontrada"
+    mecenas_ks = "No encontrado"
+    dias_ks = "No encontrado"
+    try:
+        recaudacion = page.locator("span.ksr-green-500").first.inner_text().strip()
+        recaudacion = convertir_usd_eur(recaudacion)
+    except:
+        pass
+    try:
+        mecenas_ks = page.locator("div.block.type-16.type-28-md.bold.dark-grey-500 span").first.inner_text().strip()
+    except:
+        pass
+    try:
+        dias_ks = page.locator("span.block.type-16.type-28-md.bold.dark-grey-500").first.inner_text().strip()
+    except:
+        pass
+
+    estado = (
+        f"Actualización del estado de la campaña:\n"
+        f"🔴 [b][u]Recaudación actual:[/u][/b] [b][color=blue]{recaudacion}[/color][/b]\n"
+        f"🔴 [b][u]Número de mecenas:[/u][/b] [b][color=blue]{mecenas_ks}[/color][/b]\n"
+        f"🔴 [b][u]Días de campaña restantes:[/u][/b] [b][color=blue]{dias_ks}[/color][/b]"
+    )
     return titulo_hilo, cuerpo, estado
 
 def extraer_gamefound(page, url):
@@ -203,8 +265,9 @@ def extraer_gamefound(page, url):
             nombre = card.locator('a[data-qa="reward-box-element:Name"]').first.inner_text().strip()
             precio = card.locator('span[data-qa="price-type:Effective"]').first.inner_text().strip()
             descripcion_pledge = card.locator('div[data-qa="reward-box-element:Abstract"] a').first.inner_text().strip()
-            entradas.append(f"{precio} - [b]{nombre}[/b]: {descripcion_pledge}")
-        pledge_levels = "\n".join(entradas)
+            desc_pledge_es = GoogleTranslator(source="auto", target="es").translate(descripcion_pledge)
+            entradas.append(f"[li]🟢 {precio} - [b]{nombre}[/b]: {desc_pledge_es}[/li]")
+        pledge_levels = "[list type=decimal]\n" + "\n".join(entradas) + "\n[/list]"
     except:
         pass
 
@@ -241,7 +304,7 @@ def extraer_gamefound(page, url):
         f"[b][u]Enlace a la campaña:[/u][/b] {url}\n\n"
         f"[b][u]Fecha inicio:[/u][/b] {fecha_inicio}\n\n"
         f"[b][u]Fecha fin:[/u][/b] {fecha_fin}\n\n"
-        f"[b][u]Idioma del juego:[/u][/b] \n\n"
+        f"[b][u]Idioma del juego:[/u][/b] [en]\n\n"
         f"[b][u]Pledge Levels:[/u][/b]\n{pledge_levels}\n\n"
         f"[b][u]Stretch Goals:[/u][/b] \n\n"
         f"[b][u]Gastos de envío/VAT:[/u][/b]\n"
@@ -332,7 +395,7 @@ def extraer_precampana_gamefound(page, url):
         f"[b][u]Empresa editora / Autores:[/u][/b] {empresa}\n\n"
         f"[b][u]Enlace a la precampaña:[/u][/b] {url}\n\n"
         f"[b][u]Fecha inicio:[/u][/b] Por definir\n\n"
-        f"[b][u]Idioma del juego:[/u][/b] \n\n"
+        f"[b][u]Idioma del juego:[/u][/b] [en]\n\n"
         f"[b][u]Imágenes del juego:[/u][/b]\n"
         f"{imagenes_juego}"
     )
@@ -415,8 +478,12 @@ def extraer_datos(url):
     with sync_playwright() as p:
         browser = p.chromium.launch(headless=False)
         context = browser.new_context(
-            user_agent="Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/122.0.0.0 Safari/537.36"
-        )
+                user_agent="Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/122.0.0.0 Safari/537.36",
+                locale="es-ES",
+                timezone_id="Europe/Madrid",
+                geolocation={"latitude": 40.4168, "longitude": -3.7038},
+                permissions=["geolocation"]
+            )
         page = context.new_page()
         page.goto(url, timeout=60000)
         page.wait_for_load_state("domcontentloaded")
@@ -486,8 +553,12 @@ def leer_precampana_thread():
             with sync_playwright() as p:
                 browser = p.chromium.launch(headless=False)
                 context = browser.new_context(
-                    user_agent="Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/122.0.0.0 Safari/537.36"
-                )
+                        user_agent="Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/122.0.0.0 Safari/537.36",
+                        locale="es-ES",
+                        timezone_id="Europe/Madrid",
+                        geolocation={"latitude": 40.4168, "longitude": -3.7038},
+                        permissions=["geolocation"]
+                    )
                 page = context.new_page()
                 page.goto(url, timeout=60000)
                 page.wait_for_load_state("domcontentloaded")
@@ -529,8 +600,12 @@ def leer_fin_campana_thread():
             with sync_playwright() as p:
                 browser = p.chromium.launch(headless=False)
                 context = browser.new_context(
-                    user_agent="Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/122.0.0.0 Safari/537.36"
-                )
+                        user_agent="Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/122.0.0.0 Safari/537.36",
+                        locale="es-ES",
+                        timezone_id="Europe/Madrid",
+                        geolocation={"latitude": 40.4168, "longitude": -3.7038},
+                        permissions=["geolocation"]
+                    )
                 page = context.new_page()
                 page.goto(url, timeout=60000)
                 page.wait_for_load_state("domcontentloaded")
@@ -637,6 +712,9 @@ texto_estado = tk.Text(frame_estado, width=90, height=5, wrap="word")
 texto_estado.pack(fill="x")
 btn_copiar_estado = tk.Button(frame_estado, text="📋 Copiar estado al portapapeles", command=copiar_estado)
 btn_copiar_estado.pack(anchor="e", pady=6)
+
+lbl_version = tk.Label(root, text="Extractor GF/KS v19", font=("Arial", 7), fg="gray")
+lbl_version.pack(anchor="sw", padx=6, pady=(0, 4))
 
 root.mainloop()
 

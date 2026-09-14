@@ -98,8 +98,17 @@ A partir de entonces basta con hacer **doble clic** en `arrancar.bat`.
 
 ## 📝 Release Notes
 
+
 | Versión | Fecha | Cambios |
 |---|---|---|
+| v19 | 2026-03-07 | Idioma del juego: valor por defecto `[en]` |
+| v18 | 2026-03-07 | Kickstarter: sin "Meta de financiación"; 6 placeholders de imagen |
+| v17 | 2026-03-07 | Kickstarter: fecha fin con regex multilingüe (antes del / by) |
+| v16 | 2026-03-07 | Conversión USD→EUR en tiempo real; versión visible en ventana |
+| v15 | 2026-03-07 | Chromium: geolocalización España + permisos |
+| v14 | 2026-03-07 | Pledge Levels: lista decimal SMF con 🟢 + traducción; estado KS con recaudación/mecenas/días |
+| v13 | 2026-03-07 | Pledge Levels: lista decimal con 🟢 + traducción; estado KS completo |
+| v12 | 2026-03-07 | Pledge Levels: formato lista BBCode con descripción traducida |
 | v11 | 2026-03-01 | Emojis y nuevos textos en los botones |
 | v10 | 2026-03-01 | Icono `favicon.ico` + logo `dslogo22.png` en la interfaz |
 | v09 | 2026-03-01 | Logo en barra de título y tareas |
