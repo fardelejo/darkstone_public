@@ -101,6 +101,7 @@ A partir de entonces basta con hacer **doble clic** en `arrancar.bat`.
 
 | Versión | Fecha | Cambios |
 |---|---|---|
+| v20 | 2026-09-14 | Traducciones: caché, pausa entre solicitudes y control de errores para evitar el límite de Google Translate |
 | v19 | 2026-03-07 | Idioma del juego: valor por defecto `[en]` |
 | v18 | 2026-03-07 | Kickstarter: sin "Meta de financiación"; 6 placeholders de imagen |
 | v17 | 2026-03-07 | Kickstarter: fecha fin con regex multilingüe (antes del / by) |

@@ -1,6 +1,8 @@
 # ============================================================
 # Extractor Gamefound / Kickstarter
 # ============================================================
+# v20 - 2026-09-14
+# - Traducciones: caché, control de errores y pausa para evitar el límite de Google Translate
 # v19 - 2026-03-07
 # - Kickstarter: eliminada línea 'Meta de financiación' del estado del proyecto
 # - Kickstarter: añadidos 6 placeholders de imagen al final del cuerpo del post
@@ -56,6 +58,28 @@ import time
 import threading
 import requests
 
+cache_traducciones = {}
+ultima_traduccion = 0
+
+def traducir_es(texto):
+    """Traduce al castellano con caché y control de frecuencia."""
+    global ultima_traduccion
+    texto = (texto or "").strip()
+    if not texto:
+        return texto
+    if texto in cache_traducciones:
+        return cache_traducciones[texto]
+    espera = 0.3 - (time.time() - ultima_traduccion)
+    if espera > 0:
+        time.sleep(espera)
+    try:
+        traduccion = traducir_es(texto)
+        ultima_traduccion = time.time()
+        cache_traducciones[texto] = traduccion
+        return traduccion
+    except Exception:
+        return texto
+
 def parsear_fecha(fecha_iso):
     dt = datetime.fromisoformat(fecha_iso.replace("Z", "+00:00"))
     dt_cet = dt.astimezone(ZoneInfo("Europe/Madrid"))
@@ -95,7 +119,7 @@ def extraer_kickstarter(page, url):
 
     # Descripción traducida
     descripcion_raw = page.locator('p.project-description').first.inner_text().strip()
-    descripcion = GoogleTranslator(source="auto", target="es").translate(descripcion_raw)
+    descripcion = traducir_es(descripcion_raw)
 
     # Empresa editora / Autores
     empresa = "No encontrada"
@@ -125,7 +149,7 @@ def extraer_kickstarter(page, url):
                 nombre = card.locator('h3.support-700.semibold.kds-heading.type-18').first.inner_text(timeout=5000).strip()
                 precio = card.locator('p.support-700.type-18.m0.shrink0').first.inner_text(timeout=5000).strip()
                 descripcion_pledge = card.locator('div.type-14.lh20px.mb0.support-700.text-prewrap').first.inner_text(timeout=5000).strip()
-                desc_pledge_es = GoogleTranslator(source="auto", target="es").translate(descripcion_pledge)
+                desc_pledge_es = traducir_es(descripcion_pledge)
                 entradas.append(f"[li]🟢 {precio} - [b]{nombre}[/b]: {desc_pledge_es}[/li]")
             except:
                 entradas.append("[li]🟢 (reward no parseado)[/li]")
@@ -204,7 +228,7 @@ def extraer_gamefound(page, url):
 
     # Descripción traducida
     descripcion_raw = page.locator('meta[property="og:description"]').first.get_attribute("content")
-    descripcion = GoogleTranslator(source="auto", target="es").translate(descripcion_raw)
+    descripcion = traducir_es(descripcion_raw)
 
     # Etiquetas / Tags traducidas
     etiquetas = "No encontradas"
@@ -213,7 +237,7 @@ def extraer_gamefound(page, url):
         lista_tags = tags_locator.all_inner_texts()
         lista_tags_limpias = [tag.strip() for tag in lista_tags if tag.strip()]
         lista_tags_traducidas = [
-            GoogleTranslator(source="auto", target="es").translate(tag)
+            traducir_es(tag)
             for tag in lista_tags_limpias
         ]
         etiquetas = ", ".join(lista_tags_traducidas)
@@ -265,7 +289,7 @@ def extraer_gamefound(page, url):
             nombre = card.locator('a[data-qa="reward-box-element:Name"]').first.inner_text().strip()
             precio = card.locator('span[data-qa="price-type:Effective"]').first.inner_text().strip()
             descripcion_pledge = card.locator('div[data-qa="reward-box-element:Abstract"] a').first.inner_text().strip()
-            desc_pledge_es = GoogleTranslator(source="auto", target="es").translate(descripcion_pledge)
+            desc_pledge_es = traducir_es(descripcion_pledge)
             entradas.append(f"[li]🟢 {precio} - [b]{nombre}[/b]: {desc_pledge_es}[/li]")
         pledge_levels = "[list type=decimal]\n" + "\n".join(entradas) + "\n[/list]"
     except:
@@ -346,7 +370,7 @@ def extraer_precampana_gamefound(page, url):
 
     # Descripción traducida
     descripcion_raw = page.locator('meta[property="og:description"]').first.get_attribute("content")
-    descripcion = GoogleTranslator(source="auto", target="es").translate(descripcion_raw)
+    descripcion = traducir_es(descripcion_raw)
 
     # Etiquetas / Tags traducidas
     etiquetas = "No encontradas"
@@ -355,7 +379,7 @@ def extraer_precampana_gamefound(page, url):
         lista_tags = tags_locator.all_inner_texts()
         lista_tags_limpias = [tag.strip() for tag in lista_tags if tag.strip()]
         lista_tags_traducidas = [
-            GoogleTranslator(source="auto", target="es").translate(tag)
+            traducir_es(tag)
             for tag in lista_tags_limpias
         ]
         etiquetas = ", ".join(lista_tags_traducidas)
@@ -450,7 +474,7 @@ def extraer_fin_campana(page, url):
     stretch_es = stretch_raw
     try:
         if porcentaje_raw:
-            porcentaje_es = GoogleTranslator(source="auto", target="es").translate(porcentaje_raw)
+            porcentaje_es = traducir_es(porcentaje_raw)
         if stretch_raw:
             # Extraer los dos números (ej: "2 of 5") y construir la frase directamente
             nums = re.findall(r'\d+', stretch_raw)
@@ -713,7 +737,7 @@ texto_estado.pack(fill="x")
 btn_copiar_estado = tk.Button(frame_estado, text="📋 Copiar estado al portapapeles", command=copiar_estado)
 btn_copiar_estado.pack(anchor="e", pady=6)
 
-lbl_version = tk.Label(root, text="Extractor GF/KS v19", font=("Arial", 7), fg="gray")
+lbl_version = tk.Label(root, text="Extractor GF/KS v20", font=("Arial", 7), fg="gray")
 lbl_version.pack(anchor="sw", padx=6, pady=(0, 4))
 
 root.mainloop()
